@@ -30,7 +30,7 @@ public static class FuseArtBuilder
     /// <summary>
     /// 試合画面のプレハブの導火線に絵を入れる。すでにあれば作り直す（プレハブのほかの部分はそのまま）
     /// </summary>
-    [MenuItem("Tools/UI仮組/導火線の絵を入れる")]
+    [MenuItem(UiMockMenu.AddFuseArt, false, UiMockMenu.AddFuseArtPriority)]
     public static void AddFuseArtToGame()
     {
         if (!File.Exists(GamePrefabPath))

@@ -15,7 +15,7 @@ public static partial class UiMockBuilder
     /// <summary>
     /// すでにある試合画面のプレハブに、PC画面を足す。作り直さずにその場で足すので、プレハブを手で直した分は消えない
     /// </summary>
-    [MenuItem("Tools/UI仮組/PC画面を足す")]
+    [MenuItem(UiMockMenu.AddPcScreen, false, UiMockMenu.AddPcScreenPriority)]
     public static void AddPcScreenToGame()
     {
         if (!File.Exists(GamePrefabPath))

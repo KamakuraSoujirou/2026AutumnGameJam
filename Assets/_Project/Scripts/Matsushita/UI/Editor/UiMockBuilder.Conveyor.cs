@@ -32,7 +32,7 @@ public static partial class UiMockBuilder
     /// <summary>
     /// すでにある試合画面のプレハブに、ベルトの粒を足す。作り直さずにその場で足すので、プレハブを手で直した分は消えない
     /// </summary>
-    [MenuItem("Tools/UI仮組/ベルトの粒を足す")]
+    [MenuItem(UiMockMenu.AddConveyor, false, UiMockMenu.AddConveyorPriority)]
     public static void AddConveyorToGame()
     {
         if (!File.Exists(GamePrefabPath))

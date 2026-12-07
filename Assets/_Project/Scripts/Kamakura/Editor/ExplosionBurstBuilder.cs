@@ -32,7 +32,7 @@ public static class ExplosionBurstBuilder
     /// <summary>
     /// 試合画面のプレハブに爆発のエフェクトを足す。すでにあれば作り直す（プレハブのほかの部分はそのまま）
     /// </summary>
-    [MenuItem("Tools/UI仮組/爆発のエフェクトを足す")]
+    [MenuItem(UiMockMenu.AddExplosion, false, UiMockMenu.AddExplosionPriority)]
     public static void AddExplosionBurstToGame()
     {
         if (!File.Exists(GamePrefabPath))

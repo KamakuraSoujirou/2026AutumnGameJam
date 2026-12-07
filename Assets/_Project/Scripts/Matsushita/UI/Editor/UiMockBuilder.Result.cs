@@ -34,7 +34,7 @@ public static partial class UiMockBuilder
     /// <summary>
     /// リザルト画面のプレハブとテストシーンを作る
     /// </summary>
-    [MenuItem("Tools/UI仮組/リザルト画面を作る")]
+    [MenuItem(UiMockMenu.BuildResult, false, UiMockMenu.BuildResultPriority)]
     public static void BuildResultScreen()
     {
         if (File.Exists(ResultPrefabPath))
@@ -80,8 +80,8 @@ public static partial class UiMockBuilder
             new UiSkinEntry("ART-21", "リザルトの背景", new Vector2(1920f, 1080f), "result_bg"),
             new UiSkinEntry("ART-11_p1_win", "キャラ P1（勝ち顔）", new Vector2(600f, 900f), "chr_p1_win"),
             new UiSkinEntry("ART-11_p2_win", "キャラ P2（勝ち顔）", new Vector2(600f, 900f), "chr_p2_win"),
-            new UiSkinEntry("ART-22", "「WIN」の文字", new Vector2(380f, 150f), "result_win"),
-            new UiSkinEntry("ART-23", "「LOSE」の文字", new Vector2(400f, 150f), "result_lose"),
+            new UiSkinEntry("ART-22", "「WIN」の文字", new Vector2(464f, 277f), "ui_win"),
+            new UiSkinEntry("ART-23", "「LOSE」の文字", new Vector2(443f, 181f), "ui_lose"),
             new UiSkinEntry("UI-23", "リザルトのスコア板（斜線）", new Vector2(756f, 165f), "ui_result_score"),
             new UiSkinEntry("UI-24", "リザルトのP1の後ろの六角形（網点）", new Vector2(519f, 353f), "ui_result_hex_p1"),
             new UiSkinEntry("UI-25", "リザルトのP2の後ろの六角形（UI-24の鏡写し）", new Vector2(518f, 353f), "ui_result_hex_p2"),

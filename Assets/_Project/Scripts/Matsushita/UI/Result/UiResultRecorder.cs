@@ -151,7 +151,7 @@ public class UiResultRecorder : MonoBehaviour
 
         if (prefab == null)
         {
-            Debug.LogError($"[UiResultRecorder] Resources/{ResultPrefabPath} が見つかりません。メニューの Tools → UI仮組 → リザルト画面を作る を実行してください");
+            Debug.LogError($"[UiResultRecorder] Resources/{ResultPrefabPath} が見つかりません。メニューの Tools → UI仮組 → 画面を作り直す → リザルト画面 を実行してください");
             return false;
         }
 

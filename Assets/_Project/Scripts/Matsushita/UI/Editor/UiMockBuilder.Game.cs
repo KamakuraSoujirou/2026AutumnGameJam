@@ -68,14 +68,38 @@ public static partial class UiMockBuilder
     /// <summary>立ち絵の見た目の名前（通常・焦り顔・アフロ）</summary>
     private static readonly string[] CharacterPoseNames = { "Normal", "Panic", "Win", "Afro" };
 
-    /// <summary>爆弾の本体の絵（800×800）を、爆弾の四角（640×640）に縮めた倍率</summary>
-    private const float BombArtScale = 0.8f;
+    /// <summary>爆弾の四角の一辺</summary>
+    private const float BombBoxSize = 640f;
+
+    /// <summary>
+    /// 本体の絵（800×800）のうち、スプライトとして切り出されている範囲（左上から。bomb_core.png の Sprite Editor の Rect：x35・y10（下から）・731×772）。
+    /// 爆弾の四角には、この範囲が縦横比を保って真ん中に収まる
+    /// </summary>
+    private static readonly Rect BombSpriteRect = new Rect(35f, 18f, 731f, 772f);
+
+    /// <summary>本体の絵の 1px が、爆弾の四角（640×640）で何になるか（切り出した範囲が四角に収まる倍率）</summary>
+    private static float BombArtScale => Mathf.Min(BombBoxSize / BombSpriteRect.width, BombBoxSize / BombSpriteRect.height);
 
     /// <summary>ひし形ボタンの絵（200×200）を置く一辺（爆弾の四角の座標）</summary>
     private const float ButtonBoxSize = 148f;
 
-    /// <summary>つまみが右にある絵の中で、ひし形の中心がある位置（絵の幅・高さに対する割合。上が 0）。つまみが左にある絵は左右が逆になる</summary>
-    private static readonly Vector2 ButtonDiamondCenter = new Vector2(0.45f, 0.475f);
+    /// <summary>つまみが右にある絵（赤・青）の中で、ひし形の中心がある位置（絵の幅・高さに対する割合。上が 0。絵の画素から測った値）</summary>
+    private static readonly Vector2 ButtonDiamondCenterTabRight = new Vector2(0.485f, 0.482f);
+
+    /// <summary>つまみが左にある絵（黄・緑）の中で、ひし形の中心がある位置（絵の幅・高さに対する割合。上が 0。絵の画素から測った値）</summary>
+    private static readonly Vector2 ButtonDiamondCenterTabLeft = new Vector2(0.533f, 0.491f);
+
+    /// <summary>本体の絵（800×800）の X字の頂点（ボタンの中心）。画面の上・左・右・下。絵の青い線の交わりから測った値</summary>
+    private static readonly Vector2 BombVertexTop = new Vector2(400f, 146f);
+    private static readonly Vector2 BombVertexLeft = new Vector2(258f, 262f);
+    private static readonly Vector2 BombVertexRight = new Vector2(542f, 262f);
+    private static readonly Vector2 BombVertexBottom = new Vector2(400f, 384f);
+
+    /// <summary>本体の絵（800×800）の X字の中心（ランプを置く位置）</summary>
+    private static readonly Vector2 BombLampCenter = new Vector2(400f, 263f);
+
+    /// <summary>ランプの一辺（本体の絵の上の大きさ）</summary>
+    private const float BombLampArtSize = 60f;
 
     /// <summary>絵のつまみが左にあるか（赤・青・黄・緑の順。赤と青は右、黄と緑は左に描かれている）</summary>
     private static readonly bool[] ButtonTabIsLeft = { false, false, true, true };
@@ -98,7 +122,7 @@ public static partial class UiMockBuilder
     /// <summary>
     /// 試合画面のプレハブとテストシーンを作る
     /// </summary>
-    [MenuItem("Tools/UI仮組/試合画面を作る")]
+    [MenuItem(UiMockMenu.BuildGame, false, UiMockMenu.BuildGamePriority)]
     public static void BuildGame()
     {
         if (File.Exists(GamePrefabPath))
@@ -440,7 +464,7 @@ public static partial class UiMockBuilder
     /// 試合画面のプレハブにある各プレイヤーのキャラに、勝ち顔の見た目（Win）をその場で足して、UiPlayerPanel につなぐ。
     /// 通常の見た目（Normal）をコピーして作るので、置き場所や大きさ・描画順は同じ。すでにあれば何もしない
     /// </summary>
-    [MenuItem("Tools/UI仮組/試合画面のキャラに勝ち顔を足す")]
+    [MenuItem(UiMockMenu.AddWinFace, false, UiMockMenu.AddWinFacePriority)]
     public static void AddWinVisualsToGamePrefab()
     {
         if (!File.Exists(GamePrefabPath))
@@ -556,7 +580,7 @@ public static partial class UiMockBuilder
     {
         RectTransform bomb = CreateRect("Bomb", screen, 640f, 290f, 640f, 640f);
 
-        // 本体の絵（口金・X字の傷・左右のコネクタ・液晶の枠まで含む）。以下の座標は、800×800 の絵で測った位置に BombArtScale をかけたもの
+        // 本体の絵（口金・X字の傷・左右のコネクタ・液晶の枠まで含む）。以下の座標は、800×800 の絵で測った位置を ArtPoint で爆弾の四角の座標にしたもの
         RectTransform body = CreateStretch("Body", bomb);
         AddSpriteArt(body, "ART-01", GrayFill, circleSprite, true, null, BombBodySortingOrder);
 
@@ -564,15 +588,15 @@ public static partial class UiMockBuilder
         // つまみは画面の上・左のボタンが左向き、右・下のボタンが右向き（絵のつまみは右向きなので、上と左は反転して使う）
         UiWire[] wires =
         {
-            CreateWire(bomb, "WireUp", ArtPoint(400f, 385f), false),
-            CreateWire(bomb, "WireDown", ArtPoint(400f, 145f), true),
-            CreateWire(bomb, "WireLeft", ArtPoint(255f, 263f), true),
-            CreateWire(bomb, "WireRight", ArtPoint(545f, 263f), false)
+            CreateWire(bomb, "WireUp", ArtPoint(BombVertexBottom), false),
+            CreateWire(bomb, "WireDown", ArtPoint(BombVertexTop), true),
+            CreateWire(bomb, "WireLeft", ArtPoint(BombVertexLeft), true),
+            CreateWire(bomb, "WireRight", ArtPoint(BombVertexRight), false)
         };
 
         // ランプは X字の中心。消灯の絵が届くまでは、点灯の絵を暗くして使う
-        Vector2 lampCenter = ArtPoint(400f, 263f);
-        float lampSize = 60f * BombArtScale;
+        Vector2 lampCenter = ArtPoint(BombLampCenter);
+        float lampSize = BombLampArtSize * BombArtScale;
         RectTransform lampOn = CreateCentered("LampOn", bomb, lampCenter.x, lampCenter.y, lampSize, lampSize);
         AddArt(lampOn, "ART-04_on", new Color(0.95f, 0.2f, 0.2f), circleSprite, true, null);
         RectTransform lampOff = CreateCentered("LampOff", bomb, lampCenter.x, lampCenter.y, lampSize, lampSize);
@@ -627,7 +651,31 @@ public static partial class UiMockBuilder
     /// <returns>爆弾の四角の左上からの位置</returns>
     private static Vector2 ArtPoint(float x, float y)
     {
-        return new Vector2(x * BombArtScale, y * BombArtScale);
+        // 切り出した範囲が、爆弾の四角の真ん中に収まっている
+        float scale = BombArtScale;
+        float left = (BombBoxSize - BombSpriteRect.width * scale) * 0.5f;
+        float top = (BombBoxSize - BombSpriteRect.height * scale) * 0.5f;
+        return new Vector2(left + (x - BombSpriteRect.x) * scale, top + (y - BombSpriteRect.y) * scale);
+    }
+
+    /// <summary>
+    /// 本体の絵（800×800）の上の点を、爆弾の四角（640×640）の座標にする
+    /// </summary>
+    /// <param name="artPoint">絵の上の点（左上から）</param>
+    /// <returns>爆弾の四角の左上からの位置</returns>
+    private static Vector2 ArtPoint(Vector2 artPoint)
+    {
+        return ArtPoint(artPoint.x, artPoint.y);
+    }
+
+    /// <summary>
+    /// ひし形ボタンの絵の中で、ひし形の中心がある位置を返す
+    /// </summary>
+    /// <param name="isArtTabLeft">絵のつまみが左にあるか</param>
+    /// <returns>絵の幅・高さに対する割合（上が 0）</returns>
+    private static Vector2 GetDiamondCenter(bool isArtTabLeft)
+    {
+        return isArtTabLeft ? ButtonDiamondCenterTabLeft : ButtonDiamondCenterTabRight;
     }
 
     /// <summary>
@@ -660,8 +708,8 @@ public static partial class UiMockBuilder
         rect.anchorMin = new Vector2(0.5f, 0.5f);
         rect.anchorMax = new Vector2(0.5f, 0.5f);
         // つまみが左にある絵は、ひし形の中心も左右が逆（右寄り）になる
-        float centerX = isArtTabLeft ? 1f - ButtonDiamondCenter.x : ButtonDiamondCenter.x;
-        rect.pivot = new Vector2(centerX, 1f - ButtonDiamondCenter.y);
+        Vector2 center = GetDiamondCenter(isArtTabLeft);
+        rect.pivot = new Vector2(center.x, 1f - center.y);
         rect.anchoredPosition = Vector2.zero;
         rect.sizeDelta = new Vector2(ButtonBoxSize, ButtonBoxSize);
         rect.localScale = new Vector3(isMirrored ? -1f : 1f, 1f, 1f);
@@ -711,8 +759,8 @@ public static partial class UiMockBuilder
             // 絵の中のひし形の中心が、ボタンの中心（X字の頂点）に来るように置く
             bool isArtTabLeft = ButtonTabIsLeft[i];
             RectTransform visual = CreateDiamondArea($"Diamond_{WireNames[i]}", buttonRoot, isTabLeft != isArtTabLeft, isArtTabLeft);
-            float diamondCenterX = isArtTabLeft ? 1f - ButtonDiamondCenter.x : ButtonDiamondCenter.x;
-            RectTransform quad = CreateCentered("Quad", visual, ButtonBox * diamondCenterX, ButtonBox * ButtonDiamondCenter.y, DiamondSide, DiamondSide);
+            Vector2 diamondCenter = GetDiamondCenter(isArtTabLeft);
+            RectTransform quad = CreateCentered("Quad", visual, ButtonBox * diamondCenter.x, ButtonBox * diamondCenter.y, DiamondSide, DiamondSide);
             quad.localRotation = Quaternion.Euler(0f, 0f, 45f);
             Image quadImage = quad.gameObject.AddComponent<Image>();
             quadImage.color = WireColors[i];
@@ -977,7 +1025,7 @@ public static partial class UiMockBuilder
     /// 立ち絵（通常・焦り顔・アフロ）と爆弾の本体を、UI の Image から 2D オブジェクト（SpriteRenderer の GameObject）に変える。
     /// すでにあるプレハブをその場で書き換えるので、他の部品の参照は壊れない
     /// </summary>
-    [MenuItem("Tools/UI仮組/立ち絵と爆弾の本体をGameObjectにする")]
+    [MenuItem(UiMockMenu.ConvertToGameObject, false, UiMockMenu.ConvertToGameObjectPriority)]
     public static void ConvertCharactersAndBombBodyToSprites()
     {
         if (!File.Exists(GamePrefabPath))
@@ -1023,7 +1071,7 @@ public static partial class UiMockBuilder
     /// 立ち絵（通常）を、新しいラフ絵（P1：chr_1p_rough_v1、P2：bomb_p2_rough_v1）に差し替えて、プレハブとタイトルに反映する。
     /// 「素材を割り当てて反映」は空いている登録にしか入れないので、すでに入っている絵はこちらで差し替える
     /// </summary>
-    [MenuItem("Tools/UI仮組/立ち絵を新しいラフ絵に差し替える")]
+    [MenuItem(UiMockMenu.ReplaceWithRoughArt, false, UiMockMenu.ReplaceWithRoughArtPriority)]
     public static void ReplaceCharactersWithNewRough()
     {
         UiSkin skin = LoadOrCreateSkin();
@@ -1041,7 +1089,7 @@ public static partial class UiMockBuilder
     /// P2 の立ち絵を、新しい絵（通常：bomb_p2_v1(透過)、焦り顔：bomb_p2_v2、勝ち顔：bomb_p2_v3、アフロ：bomb_p2_v4）に差し替えて、プレハブとタイトルに反映する。
     /// 試合画面のキャラに勝ち顔の見た目がまだなければ、先に足す。P1 の絵は変えない
     /// </summary>
-    [MenuItem("Tools/UI仮組/P2の立ち絵を新しい絵に差し替える")]
+    [MenuItem(UiMockMenu.ReplaceP2Art, false, UiMockMenu.ReplaceP2ArtPriority)]
     public static void ReplaceP2CharacterWithNewArt()
     {
         AddWinVisualsToGamePrefab();
@@ -1062,7 +1110,7 @@ public static partial class UiMockBuilder
     /// P1 の立ち絵を、新しい絵（通常：chr_1p_v1、焦り顔：chr_1p_v2、勝ち顔：chr_1p_v3、アフロ：chr_1p_v4）に差し替えて、プレハブとタイトルに反映する。
     /// 試合画面のキャラに勝ち顔の見た目がまだなければ、先に足す。P2 の絵は変えない
     /// </summary>
-    [MenuItem("Tools/UI仮組/P1の立ち絵を新しい絵に差し替える")]
+    [MenuItem(UiMockMenu.ReplaceP1Art, false, UiMockMenu.ReplaceP1ArtPriority)]
     public static void ReplaceP1CharacterWithNewArt()
     {
         AddWinVisualsToGamePrefab();

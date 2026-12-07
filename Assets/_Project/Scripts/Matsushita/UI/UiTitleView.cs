@@ -3,7 +3,7 @@ using UnityEngine;
 using UnityEngine.UI;
 
 /// <summary>
-/// タイトル画面の表示。対戦設定の5行とゲームスタートのどれを選んでいるかを管理する。マウスのクリックも受け付ける
+/// タイトル画面の表示。対戦設定の4行とゲームスタートのどれを選んでいるかを管理する。マウスのクリックも受け付ける
 /// </summary>
 public class UiTitleView : MonoBehaviour
 {
@@ -11,16 +11,21 @@ public class UiTitleView : MonoBehaviour
     private const int CpuLevelRow = 1;
     private const int WinRow = 2;
     private const int ShortenRow = 3;
-    private const int VoiceRow = 4;
     private const float DisabledAlpha = 0.35f;
+    private const float StartFocusedScale = 1.08f;
+    private const float StartPulseAmplitude = 0.03f;
+    private const float StartPulseSpeed = 6f;
+    private const float StartScaleFollowSpeed = 12f;
+    private const float StartUnfocusedBrightness = 0.75f;
 
-    [SerializeField, Tooltip("対戦設定の行（上から：モード、CPUの強さ、勝利条件、時間短縮、読み上げ）")] private UiOptionRow[] _rows;
+    [SerializeField, Tooltip("対戦設定の行（上から：モード、CPUの強さ、勝利条件、時間短縮）")] private UiOptionRow[] _rows;
     [SerializeField, Tooltip("CPUの強さの行。2人対戦のときは薄くする")] private CanvasGroup _cpuLevelGroup;
-    [SerializeField, Tooltip("ゲームスタートを選んでいるときに出す枠")] private GameObject _startFocusFrame;
     [SerializeField, Tooltip("ゲームスタートのボタン（マウスで押す用）")] private Button _startButton;
     [SerializeField, Tooltip("ルールの飛び出すタブ")] private UiRulesTab _rulesTab;
 
     private int _focusIndex;
+    private Transform _startButtonTransform;
+    private Graphic[] _startButtonGraphics;
 
     /// <summary>
     /// ゲームスタートがマウスでクリックされたときに呼ばれる
@@ -48,11 +53,6 @@ public class UiTitleView : MonoBehaviour
     public bool IsShortenEnabled => _rows[ShortenRow].SelectedIndex == 0;
 
     /// <summary>
-    /// 「あと10秒」を読み上げるか
-    /// </summary>
-    public bool IsVoiceEnabled => _rows[VoiceRow].SelectedIndex == 0;
-
-    /// <summary>
     /// ゲームスタートを選んでいるか
     /// </summary>
     public bool IsStartFocused => _focusIndex == _rows.Length;
@@ -76,6 +76,24 @@ public class UiTitleView : MonoBehaviour
         }
 
         _startButton.onClick.AddListener(OnStartClicked);
+        _startButtonTransform = _startButton.transform;
+        _startButtonGraphics = _startButton.GetComponentsInChildren<Graphic>(true);
+    }
+
+    /// <summary>
+    /// ゲームスタートを選んでいる間は、ボタンを大きくして脈打たせる。選んでいないときは元の大きさに戻す
+    /// </summary>
+    private void Update()
+    {
+        float targetScale = 1f;
+
+        if (IsStartFocused && !IsRulesOpen)
+        {
+            targetScale = StartFocusedScale + StartPulseAmplitude * Mathf.Sin(Time.unscaledTime * StartPulseSpeed);
+        }
+
+        float scale = Mathf.Lerp(_startButtonTransform.localScale.x, targetScale, 1f - Mathf.Exp(-StartScaleFollowSpeed * Time.unscaledDeltaTime));
+        _startButtonTransform.localScale = new Vector3(scale, scale, 1f);
     }
 
     /// <summary>
@@ -195,7 +213,7 @@ public class UiTitleView : MonoBehaviour
     }
 
     /// <summary>
-    /// 選んでいる行にだけ枠を出す
+    /// 選んでいる行にだけ枠を出す。ゲームスタートは、選んでいるときだけ明るくする（選んでいないときは少し暗くする）
     /// </summary>
     private void RefreshFocus()
     {
@@ -204,7 +222,13 @@ public class UiTitleView : MonoBehaviour
             _rows[i].SetFocused(i == _focusIndex);
         }
 
-        _startFocusFrame.SetActive(IsStartFocused);
+        float brightness = IsStartFocused ? 1f : StartUnfocusedBrightness;
+        Color tint = new Color(brightness, brightness, brightness, 1f);
+
+        foreach (Graphic graphic in _startButtonGraphics)
+        {
+            graphic.canvasRenderer.SetColor(tint);
+        }
     }
 
     /// <summary>

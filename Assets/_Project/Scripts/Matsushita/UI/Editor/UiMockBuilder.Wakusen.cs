@@ -75,7 +75,7 @@ public static partial class UiMockBuilder
     /// <summary>
     /// 枠線の素材を UiSkin に入れ、タイトル・試合・リザルトのプレハブを枠つきの作りへ直す（作り直さないので、手で直した分は消えない）
     /// </summary>
-    [MenuItem("Tools/UI仮組/枠線の素材を反映")]
+    [MenuItem(UiMockMenu.ApplyWakusen, false, UiMockMenu.ApplyWakusenPriority)]
     public static void ApplyWakusenArt()
     {
         AssetDatabase.Refresh();
@@ -367,10 +367,12 @@ public static partial class UiMockBuilder
         }
 
         // スタートボタンは、サブタイトルの下に低く置く
-        SetRect(root, "StartFocusFrame", null, 596f, 918f, 674f, 124f);
-        SetRect(root, "StartButton", null, 608f, 930f, 650f, 100f);
-        SetRect(root, "Label", "StartButton", 0f, 0f, 650f, 100f);
-        SetChildFontSize(FindDescendant(root.transform, "StartButton"), "Label", 66f);
+        Transform startButton = FindDescendant(root.transform, "StartButton");
+
+        if (startButton != null)
+        {
+            LayoutStartButton((RectTransform)startButton);
+        }
         return 1;
     }
 
@@ -386,7 +388,7 @@ public static partial class UiMockBuilder
         // 画面の上・左・右・下の順。色は 上＝緑、左＝黄、右＝青、下＝赤（WireNames の 3・2・1・0 番目）
         string[] names = { "SwitchTop", "SwitchLeft", "SwitchRight", "SwitchBottom" };
         int[] colorIndexes = { 3, 2, 1, 0 };
-        Vector2[] centers = { ArtPoint(400f, 145f), ArtPoint(255f, 263f), ArtPoint(545f, 263f), ArtPoint(400f, 385f) };
+        Vector2[] centers = { ArtPoint(BombVertexTop), ArtPoint(BombVertexLeft), ArtPoint(BombVertexRight), ArtPoint(BombVertexBottom) };
         bool[] isTabLefts = { true, true, false, false };
 
         for (int i = 0; i < names.Length; i++)
@@ -398,8 +400,8 @@ public static partial class UiMockBuilder
             AddArt(visual, $"ART-05_{WireNames[color]}_normal", Color.clear, null, true, null);
         }
 
-        Vector2 lampCenter = ArtPoint(400f, 263f);
-        float lampSize = 60f * BombArtScale;
+        Vector2 lampCenter = ArtPoint(BombLampCenter);
+        float lampSize = BombLampArtSize * BombArtScale;
         RectTransform lamp = CreateCentered("Lamp", parts, lampCenter.x, lampCenter.y, lampSize, lampSize);
         AddArt(lamp, "ART-04_on", new Color(0.95f, 0.2f, 0.2f), circleSprite, true, null);
 

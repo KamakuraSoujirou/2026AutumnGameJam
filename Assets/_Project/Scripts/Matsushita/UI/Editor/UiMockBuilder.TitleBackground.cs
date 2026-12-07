@@ -12,7 +12,7 @@ public static partial class UiMockBuilder
     /// <summary>
     /// すでにあるタイトルのプレハブの背景を、タイトルの背景（ART-13）が空のあいだ、試合の背景（ART-12）にする。作り直さずにその場で直す
     /// </summary>
-    [MenuItem("Tools/UI仮組/タイトルの背景をラボにする")]
+    [MenuItem(UiMockMenu.TitleLabBackground, false, UiMockMenu.TitleLabBackgroundPriority)]
     public static void SetTitleBackgroundToLab()
     {
         if (!File.Exists(TitlePrefabPath))

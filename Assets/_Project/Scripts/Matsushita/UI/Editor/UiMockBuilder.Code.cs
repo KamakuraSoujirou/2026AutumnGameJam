@@ -13,7 +13,7 @@ public static partial class UiMockBuilder
     /// 試合画面のプレハブの配線に、コードの絵を入れる。
     /// すでにあるプレハブをその場で書き換えるので、手で直した分や他の部品の参照は壊れない
     /// </summary>
-    [MenuItem("Tools/UI仮組/配線にコードの絵を入れる")]
+    [MenuItem(UiMockMenu.AddCodeArt, false, UiMockMenu.AddCodeArtPriority)]
     public static void ApplyCodeArt()
     {
         if (!File.Exists(GamePrefabPath))
@@ -64,7 +64,8 @@ public static partial class UiMockBuilder
     private static Rect GetCodeRect(int colorIndex)
     {
         Rect art = CodeArtRects[colorIndex];
-        return new Rect(art.x * BombArtScale, art.y * BombArtScale, art.width * BombArtScale, art.height * BombArtScale);
+        Vector2 topLeft = ArtPoint(art.x, art.y);
+        return new Rect(topLeft.x, topLeft.y, art.width * BombArtScale, art.height * BombArtScale);
     }
 
     /// <summary>

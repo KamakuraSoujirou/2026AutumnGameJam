@@ -66,7 +66,7 @@ public static partial class UiMockBuilder
     /// <summary>
     /// すでにある試合画面のプレハブに、クイックテキストの候補と文のセットを足す。候補がすでにあれば（円の絵を替えたときなど）、候補だけを作り直す。プレハブのほかの部分は触らない
     /// </summary>
-    [MenuItem("Tools/UI仮組/クイックテキストを足す")]
+    [MenuItem(UiMockMenu.AddQuickText, false, UiMockMenu.AddQuickTextPriority)]
     public static void AddQuickTextToGame()
     {
         if (!File.Exists(GamePrefabPath))

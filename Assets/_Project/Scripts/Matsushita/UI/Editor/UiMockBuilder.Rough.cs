@@ -15,7 +15,7 @@ public static partial class UiMockBuilder
     /// <summary>
     /// ラフ絵（P1・爆弾・P2）を並べたシーンを作って開く
     /// </summary>
-    [MenuItem("Tools/UI仮組/ラフ絵を2Dオブジェクトで並べる")]
+    [MenuItem(UiMockMenu.RoughScene, false, UiMockMenu.RoughScenePriority)]
     public static void BuildRoughScene()
     {
         EnsureSpriteImport(RoughFolder + "/Characters/chr_p1_normal.png");

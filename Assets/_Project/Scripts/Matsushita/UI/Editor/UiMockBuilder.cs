@@ -31,7 +31,7 @@ public static partial class UiMockBuilder
     /// <summary>
     /// タイトル画面のプレハブとテストシーンを作る
     /// </summary>
-    [MenuItem("Tools/UI仮組/タイトルを作る")]
+    [MenuItem(UiMockMenu.BuildTitle, false, UiMockMenu.BuildTitlePriority)]
     public static void BuildTitle()
     {
         if (File.Exists(TitlePrefabPath))
@@ -69,7 +69,7 @@ public static partial class UiMockBuilder
     /// <summary>
     /// Art フォルダの画像をファイル名で UiSkin に割り当て、プレハブの見た目を更新する
     /// </summary>
-    [MenuItem("Tools/UI仮組/素材を割り当てて反映")]
+    [MenuItem(UiMockMenu.AssignArt, false, UiMockMenu.AssignArtPriority)]
     public static void AssignArtAndApply()
     {
         UiSkin skin = LoadOrCreateSkin();
@@ -99,17 +99,16 @@ public static partial class UiMockBuilder
         TextMeshProUGUI logoText = AddText("LogoText", logo, 0f, 0f, 670f, 442f, "あと10秒", 100f, UiFontRole.Heading, TextAlignmentOptions.Center);
         AddArt(logo, "ART-14", Color.clear, null, true, logoText.gameObject);
 
-        AddText("Subtitle", screen, 360f, 884f, 1200f, 48f, "謎を解いて、10秒以内に爆弾を相手に押し付けろ！！", 36f, UiFontRole.Body, TextAlignmentOptions.Center);
+        AddText("Subtitle", screen, 360f, TitleSubtitleY, 1200f, 48f, "謎を解いて、10秒以内に爆弾を相手に押し付けろ！！", 36f, UiFontRole.Body, TextAlignmentOptions.Center);
 
         UiOptionRow[] rows = BuildSettingsMenu(screen, roundSprite, out CanvasGroup cpuLevelGroup);
         BuildControlsMenu(screen, roundSprite);
-        GameObject startFocusFrame = BuildStartButton(screen, roundSprite, out Button startButton);
+        Button startButton = BuildStartButton(screen, roundSprite);
         UiRulesTab rulesTab = BuildRules(screen, roundSprite);
 
         UiTitleView view = root.AddComponent<UiTitleView>();
         SetObjectArray(view, "_rows", rows);
         SetObject(view, "_cpuLevelGroup", cpuLevelGroup);
-        SetObject(view, "_startFocusFrame", startFocusFrame);
         SetObject(view, "_startButton", startButton);
         SetObject(view, "_rulesTab", rulesTab);
         root.AddComponent<UiTitleInput>();
@@ -121,23 +120,28 @@ public static partial class UiMockBuilder
     /// <param name="screen">1920×1080 の土台</param>
     /// <param name="roundSprite">角丸の仮の形</param>
     /// <param name="cpuLevelGroup">CPUの強さの行（薄くする用）</param>
-    /// <returns>上から順の5行</returns>
+    /// <returns>上から順の4行</returns>
     private static UiOptionRow[] BuildSettingsMenu(RectTransform screen, Sprite roundSprite, out CanvasGroup cpuLevelGroup)
     {
         AddText("SettingsHeading", screen, 40f, 240f, 440f, 64f, "対戦設定メニュー", 44f, UiFontRole.Heading, TextAlignmentOptions.Left);
 
         // 枠の絵は、中身より奥に描くため先に作る（見本の位置と大きさ）
         AddFrameArt(screen, "SettingsFrame", "UI-04", 40f, 304f, 462f, 560f, Color.white, roundSprite);
-        RectTransform panel = CreateRect("SettingsPanel", screen, 20f, 320f, 456f, 478f);
+        RectTransform panel = CreateRect("SettingsPanel", screen, SettingsPanelX, SettingsPanelY, SettingsPanelWidth, SettingsPanelHeight);
 
         UiOptionRow[] rows =
         {
             CreateOptionRow(panel, 0, "モード", new[] { "2人対戦", "CPU対戦" }, 0, roundSprite),
             CreateOptionRow(panel, 1, "CPUの強さ", new[] { "やさしい", "ふつう", "つよい" }, 1, roundSprite),
             CreateOptionRow(panel, 2, "勝利条件", new[] { "2本先取", "3本先取" }, 0, roundSprite),
-            CreateOptionRow(panel, 3, "パス10回目から持ち時間を1秒ずつ短くする", new[] { "あり", "なし" }, 0, roundSprite),
-            CreateOptionRow(panel, 4, "「あと10秒」の読み上げ", new[] { "あり", "なし" }, 0, roundSprite)
+            CreateOptionRow(panel, 3, "パス10回目から持ち時間を1秒ずつ短くする", new[] { "あり", "なし" }, 0, roundSprite)
         };
+
+        // 枠の内側に収まるように並べる（UiMockBuilder.TitleLayout.cs）
+        for (int i = 0; i < rows.Length; i++)
+        {
+            LayoutOptionRow((RectTransform)rows[i].transform, i);
+        }
 
         cpuLevelGroup = rows[1].gameObject.AddComponent<CanvasGroup>();
         return rows;
@@ -180,13 +184,16 @@ public static partial class UiMockBuilder
         AddText("DefuseLabel", panel, 24f, 120f, 175f, 44f, "解除に挑戦", 22f, UiFontRole.Body, TextAlignmentOptions.Left);
         CreateChip(panel, "DefuseP1", "Q", 205f, 120f, 100f, 44f, roundSprite).SetSelected(true);
         CreateChip(panel, "DefuseP2", "右Shift か /", 335f, 120f, 170f, 44f, roundSprite).SetSelected(true);
+
+        // 枠の内側に収まるように並べ直す（UiMockBuilder.TitleLayout.cs）
+        LayoutControlsMenu(screen, panel);
     }
 
     /// <summary>
     /// すでにあるタイトルのプレハブを作り直さずに、固定表示だったルールを「飛び出すタブ」に差し替える
     /// （プレハブを作り直すと中身のIDが変わり、Title シーン側の設定が外れることがあるため）
     /// </summary>
-    [MenuItem("Tools/UI仮組/タイトルのルールをタブにする")]
+    [MenuItem(UiMockMenu.TitleRulesTab, false, UiMockMenu.TitleRulesTabPriority)]
     public static void ReplaceTitleRulesWithTab()
     {
         if (!File.Exists(TitlePrefabPath))
@@ -268,7 +275,7 @@ public static partial class UiMockBuilder
         drawer.GetComponent<Image>().raycastTarget = true;
 
         RectTransform tab = CreateRect("Tab", drawer, -TabWidth, TabTop, TabWidth, TabHeight);
-        AddArt(tab, "UI-01", Orange, roundSprite, false, null);
+        AddArt(tab, RulesTabArtId, Orange, roundSprite, false, null);
         AddOutline(tab);
         Button tabButton = AddClickArea(tab);
 
@@ -302,27 +309,20 @@ public static partial class UiMockBuilder
     }
 
     /// <summary>
-    /// 下の「ゲームスタート」ボタンを作る
+    /// 下の「ゲームスタート」ボタンを作る（選んでいる間の見た目は UiTitleView が大きさと明るさで出す）
     /// </summary>
     /// <param name="screen">1920×1080 の土台</param>
     /// <param name="roundSprite">角丸の仮の形</param>
-    /// <param name="startButton">マウスで押すためのボタン</param>
-    /// <returns>選んでいるときに出す枠</returns>
-    private static GameObject BuildStartButton(RectTransform screen, Sprite roundSprite, out Button startButton)
+    /// <returns>マウスで押すためのボタン</returns>
+    private static Button BuildStartButton(RectTransform screen, Sprite roundSprite)
     {
-        RectTransform focusFrame = CreateRect("StartFocusFrame", screen, 596f, 918f, 674f, 124f);
-        Image frameImage = focusFrame.gameObject.AddComponent<Image>();
-        frameImage.sprite = roundSprite;
-        frameImage.type = Image.Type.Sliced;
-        frameImage.color = FocusFrameColor;
-        frameImage.raycastTarget = false;
-
+        // 位置と大きさは、LayoutStartButton でボタンの絵の形に合わせる（UiMockBuilder.ButtonArt.cs）
         RectTransform button = CreateRect("StartButton", screen, 608f, 930f, 650f, 100f);
         AddArt(button, "UI-03", Orange, roundSprite, false, null);
         AddText("Label", button, 0f, 0f, 650f, 100f, "ゲームスタート", 66f, UiFontRole.Heading, TextAlignmentOptions.Center);
-        startButton = AddClickArea(button);
-
-        return focusFrame.gameObject;
+        Button startButton = AddClickArea(button);
+        LayoutStartButton(button);
+        return startButton;
     }
 
     /// <summary>
@@ -393,6 +393,7 @@ public static partial class UiMockBuilder
 
         RectTransform off = CreateStretch("Off", chip);
         AddArt(off, "UI-02", PaleOrange, roundSprite, false, null);
+        SetArtFallback(off, "UI-01", ChipOffArtColor);
 
         TextMeshProUGUI labelText = AddText("Label", chip, 0f, 0f, width, height, label, 22f, UiFontRole.Body, TextAlignmentOptions.Center);
         labelText.enableAutoSizing = true;
@@ -656,13 +657,14 @@ public static partial class UiMockBuilder
         UiSkinEntry[] titleEntries =
         {
             new UiSkinEntry("ART-13", "タイトル背景", new Vector2(1920f, 1080f), "title_bg"),
-            new UiSkinEntry("ART-14", "タイトルロゴ（ボン！ボン！ボンバーラボ）", new Vector2(718f, 474f), "ui_title"),
+            new UiSkinEntry("ART-14", "タイトルロゴ（ボン！ボン！ボンバーラボ）", new Vector2(732f, 497f), "ui_title_white"),
             new UiSkinEntry("ART-09_normal", "キャラ P1（通常）", new Vector2(600f, 900f), "chr_p1_normal"),
             new UiSkinEntry("ART-10_normal", "キャラ P2（通常）", new Vector2(600f, 900f), "chr_p2_normal"),
             new UiSkinEntry("ART-01", "爆弾本体", new Vector2(800f, 800f), "bomb_core"),
-            new UiSkinEntry("UI-01", "選択肢ボタン（選択中）", new Vector2(104f, 44f), "ui_chip_on"),
-            new UiSkinEntry("UI-02", "選択肢ボタン（未選択）", new Vector2(104f, 44f), "ui_chip_off"),
-            new UiSkinEntry("UI-03", "ゲームスタートボタン", new Vector2(650f, 200f), "ui_start"),
+            new UiSkinEntry("UI-01", "選択肢ボタン（選択中）", new Vector2(132f, 72f), "ui_switchbasic"),
+            new UiSkinEntry("UI-02", "選択肢ボタン（未選択。空なら選択中の絵を薄くして使う）", new Vector2(132f, 72f), "ui_chip_off"),
+            new UiSkinEntry("UI-03", "ゲームスタートボタン", new Vector2(686f, 239f), "ui_startswitch"),
+            new UiSkinEntry(RulesTabArtId, "ルールのタブ", new Vector2(64f, 220f), "ui_rules_tab"),
             new UiSkinEntry("UI-04", "メニューの枠（対戦設定。網点）", new Vector2(456f, 478f), "ui_panel"),
             new UiSkinEntry("UI-04b", "メニューの枠（操作メニュー。斜線）", new Vector2(518f, 202f), "ui_panel_controls"),
             new UiSkinEntry("UI-04c", "メニューの枠（ルール。灰色の斜線の内枠）", new Vector2(720f, 540f), "ui_panel_rules")
@@ -696,7 +698,7 @@ public static partial class UiMockBuilder
         }
 
         // 爆弾の素材のファイル名が決まったので、すでにある登録の探すファイル名を合わせる
-        isChanged |= skin.UpdateFileName("ART-14", "ui_title");
+        isChanged |= skin.UpdateFileName("ART-14", "ui_title_white");
         isChanged |= skin.UpdateFileName("ART-04_on", "bomb_lamp");
         isChanged |= skin.UpdateFileName("ART-04_off", "bomb_lamp_blackout");
 

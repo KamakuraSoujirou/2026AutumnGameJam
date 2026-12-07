@@ -21,8 +21,8 @@ MonoBehaviour:
   - _id: ART-14
     _label: "\u30BF\u30A4\u30C8\u30EB\u30ED\u30B4"
     _size: {x: 700, y: 130}
-    _fileName: ui_title
-    _sprite: {fileID: 5539121114689356873, guid: dd16a348bd696c84aa6bd2d1eb8699c8, type: 3}
+    _fileName: ui_title_white
+    _sprite: {fileID: -2302997186961051983, guid: a4a08a4bd213545e39b0766597ac344f, type: 3}
   - _id: ART-09_normal
     _label: "\u30AD\u30E3\u30E9 P1\uFF08\u901A\u5E38\uFF09"
     _size: {x: 600, y: 900}
@@ -41,8 +41,8 @@ MonoBehaviour:
   - _id: UI-01
     _label: "\u9078\u629E\u80A2\u30DC\u30BF\u30F3\uFF08\u9078\u629E\u4E2D\uFF09"
     _size: {x: 104, y: 44}
-    _fileName: ui_chip_on
-    _sprite: {fileID: 0}
+    _fileName: ui_switchbasic
+    _sprite: {fileID: -4042970163981673879, guid: d9c854943a298422da06489eed7bd49b, type: 3}
   - _id: UI-02
     _label: "\u9078\u629E\u80A2\u30DC\u30BF\u30F3\uFF08\u672A\u9078\u629E\uFF09"
     _size: {x: 104, y: 44}
@@ -51,8 +51,8 @@ MonoBehaviour:
   - _id: UI-03
     _label: "\u30B2\u30FC\u30E0\u30B9\u30BF\u30FC\u30C8\u30DC\u30BF\u30F3"
     _size: {x: 650, y: 200}
-    _fileName: ui_start
-    _sprite: {fileID: 0}
+    _fileName: ui_startswitch
+    _sprite: {fileID: 1509114204639023293, guid: 8ec652f5aa8e149b68e4c0b827da6305, type: 3}
   - _id: UI-04
     _label: "\u30E1\u30CB\u30E5\u30FC\u306E\u67A0"
     _size: {x: 456, y: 478}
@@ -117,7 +117,7 @@ MonoBehaviour:
     _label: "\u7206\u767A\u306E\u6587\u5B57"
     _size: {x: 800, y: 300}
     _fileName: boom_text
-    _sprite: {fileID: 0}
+    _sprite: {fileID: 21300000, guid: 509fb5028359fa4449678d7c9f3c0113, type: 3}
   - _id: ART-03_red
     _label: "\u914D\u7DDA\uFF08red\uFF09"
     _size: {x: 400, y: 60}
@@ -167,7 +167,7 @@ MonoBehaviour:
     _label: "\u706B\u82B1"
     _size: {x: 130, y: 130}
     _fileName: spark
-    _sprite: {fileID: 0}
+    _sprite: {fileID: 21300000, guid: d0f4a9442c9e0bb4db72abd7098f0cf1, type: 3}
   - _id: ART-11_p1_panic
     _label: "\u30AD\u30E3\u30E9 P1\uFF08\u7126\u308A\u9854\uFF09"
     _size: {x: 600, y: 900}
@@ -231,13 +231,13 @@ MonoBehaviour:
   - _id: ART-22
     _label: "\u300CWIN\u300D\u306E\u6587\u5B57"
     _size: {x: 380, y: 150}
-    _fileName: result_win
-    _sprite: {fileID: 0}
+    _fileName: ui_win
+    _sprite: {fileID: 4160372345360261721, guid: 7139858683af14b2087170bccd669baf, type: 3}
   - _id: ART-23
     _label: "\u300CLOSE\u300D\u306E\u6587\u5B57"
     _size: {x: 400, y: 150}
-    _fileName: result_lose
-    _sprite: {fileID: 0}
+    _fileName: ui_lose
+    _sprite: {fileID: 6721652579024174524, guid: e87a722d616b6458096bbb88dad34bc4, type: 3}
   - _id: UI-21
     _label: "\u30EA\u30B6\u30EB\u30C8\u306EHOME\u30DC\u30BF\u30F3"
     _size: {x: 135, y: 115}
@@ -374,6 +374,11 @@ MonoBehaviour:
     _size: {x: 484, y: 476}
     _fileName: ui_quicktext_wheel
     _sprite: {fileID: 1176125210750207495, guid: f8cc79622926d8c44b4fbe53b6041ebc, type: 3}
+  - _id: UI-28
+    _label: "\u30EB\u30FC\u30EB\u306E\u30BF\u30D6"
+    _size: {x: 64, y: 220}
+    _fileName: ui_rules_tab
+    _sprite: {fileID: 0}
   _headingFont: {fileID: 11400000, guid: 99b3db65b7059874f946f074c89d20aa, type: 2}
   _numberFont: {fileID: 11400000, guid: 99b3db65b7059874f946f074c89d20aa, type: 2}
   _bodyFont: {fileID: 11400000, guid: 99b3db65b7059874f946f074c89d20aa, type: 2}

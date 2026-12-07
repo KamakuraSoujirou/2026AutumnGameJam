@@ -112,7 +112,7 @@ public class UiTitleInput : MonoBehaviour
         SoundPlayer.PlaySe(SoundId.Decide);
         GameConfig.Load().SetMatchRules(_view.WinsToMatch, _view.IsShortenEnabled);
         CpuSettings.SetFromTitle(_view.IsCpuMode, _view.CpuLevel);
-        Debug.Log($"ゲームスタート（CPU対戦：{_view.IsCpuMode}、CPUの強さ：{_view.CpuLevel}、{_view.WinsToMatch}本先取、時間短縮：{_view.IsShortenEnabled}、読み上げ：{_view.IsVoiceEnabled}）");
+        Debug.Log($"ゲームスタート（CPU対戦：{_view.IsCpuMode}、CPUの強さ：{_view.CpuLevel}、{_view.WinsToMatch}本先取、時間短縮：{_view.IsShortenEnabled}）");
         _onStartRequested.Invoke();
     }
 }
