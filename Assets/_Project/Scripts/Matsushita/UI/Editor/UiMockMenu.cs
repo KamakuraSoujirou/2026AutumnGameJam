@@ -97,6 +97,10 @@ public static class UiMockMenu
     public const string AlignBombButtons = LegacyFolder + "爆弾のボタン・ランプ・コードを本体の絵に合わせる";
     public const int AlignBombButtonsPriority = 104;
 
+    /// <summary>Title シーンの UI_Title の上書きを外して、プレハブ（UiMock_Title の見た目）と同じにする</summary>
+    public const string ApplyMockToTitleScene = Root + "タイトルのモックをTitleシーンに反映";
+    public const int ApplyMockToTitleScenePriority = 10;
+
     /// <summary>ラフ絵を 2D オブジェクトで並べたシーンを作る</summary>
     public const string RoughScene = CheckFolder + "ラフ絵を2Dオブジェクトで並べる";
     public const int RoughScenePriority = 120;
