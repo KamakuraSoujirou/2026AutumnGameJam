@@ -12,6 +12,7 @@ public class UiSkin : ScriptableObject
     [SerializeField, Tooltip("ロゴ・見出しのフォント（Dela Gothic One）")] private TMP_FontAsset _headingFont;
     [SerializeField, Tooltip("数字のフォント（DotGothic16）")] private TMP_FontAsset _numberFont;
     [SerializeField, Tooltip("本文のフォント（Zen Kaku Gothic New）")] private TMP_FontAsset _bodyFont;
+    [SerializeField, Tooltip("爆弾に書いてある文字のフォント（M PLUS 1）")] private TMP_FontAsset _bombFont;
 
     /// <summary>
     /// 素材の一覧
@@ -60,6 +61,8 @@ public class UiSkin : ScriptableObject
                 return _headingFont;
             case UiFontRole.Number:
                 return _numberFont;
+            case UiFontRole.Bomb:
+                return _bombFont;
             default:
                 return _bodyFont;
         }
@@ -80,6 +83,25 @@ public class UiSkin : ScriptableObject
         }
 
         _entries.Remove(entry);
+        return true;
+    }
+
+    /// <summary>
+    /// 登録の「探すファイル名」を変える（素材のファイル名が決まったときの直し用。エディタの組み立て用）
+    /// </summary>
+    /// <param name="id">素材ID</param>
+    /// <param name="fileName">新しいファイル名（拡張子なし）</param>
+    /// <returns>変えたら true</returns>
+    public bool UpdateFileName(string id, string fileName)
+    {
+        UiSkinEntry entry = FindEntry(id);
+
+        if (entry == null || entry.FileName == fileName)
+        {
+            return false;
+        }
+
+        entry.FileName = fileName;
         return true;
     }
 

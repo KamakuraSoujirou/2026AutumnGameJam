@@ -24,22 +24,27 @@ public class Wiringgimmick : Gimmick
     private static readonly int[] EvenNumbers = { 2, 4, 6, 8 };
     private static readonly int[] OddNumbers = { 1, 3, 5, 7, 9 };
 
+    // 線の色（InputDirection の並び：上キー＝赤、下キー＝青、左＝黄、右＝緑）。
+    // 爆弾のコードの絵は色ごとに位置が決まっているので、色は入れ替えない
+    private static readonly WireColor[] FixedColors = { WireColor.Red, WireColor.Blue, WireColor.Yellow, WireColor.Green };
+
     [SerializeField] private WirePuzzleView _view;
 
-    // 試合画面の爆弾（試合では、線の色・シリアル番号・ランプをここに出す。テストシーンでは空でよい）
+    // 試合画面の爆弾（試合では、線の色・ランプをここに出す。テストシーンでは空でよい）
     [SerializeField] private UiBombView _bombView;
 
     [SerializeField, FormerlySerializedAs("_Question")] private Text _questionLabel;
-    [SerializeField] private Text _serialNumberText;
     [SerializeField] private Text _lampText;
 
     // 難易度ごとに出す謎の種類（Notion「難易度の段階」の表のとおり）
     [SerializeField] private WirePuzzleType[] _stage1Types = { WirePuzzleType.ColorMark };
     [SerializeField] private WirePuzzleType[] _stage2Types = { WirePuzzleType.ColorMark, WirePuzzleType.ColorWord, WirePuzzleType.OddOneOut };
-    [SerializeField] private WirePuzzleType[] _stage3Types = { WirePuzzleType.ColorWord, WirePuzzleType.Association, WirePuzzleType.Serial, WirePuzzleType.Memory };
-    [SerializeField] private WirePuzzleType[] _stage4Types = { WirePuzzleType.Association, WirePuzzleType.Serial, WirePuzzleType.Lamp, WirePuzzleType.Reverse, WirePuzzleType.OddOneOut, WirePuzzleType.Memory };
+    [SerializeField] private WirePuzzleType[] _stage3Types = { WirePuzzleType.ColorWord, WirePuzzleType.Association, WirePuzzleType.Rally, WirePuzzleType.Memory };
+    [SerializeField] private WirePuzzleType[] _stage4Types = { WirePuzzleType.Association, WirePuzzleType.Rally, WirePuzzleType.Lamp, WirePuzzleType.Reverse, WirePuzzleType.OddOneOut, WirePuzzleType.Memory };
 
-    private int _serialNumber;
+    // そのラウンドで何回目の受け取りか（T4 の条件に使う。画面の「ラリー N回目」と同じ数）
+    private int _receiveCount = 1;
+
     // ランプの点灯状態
     private bool _isLampOn;
 
@@ -109,43 +114,25 @@ public class Wiringgimmick : Gimmick
     }
 
     /// <summary>
+    /// ラリー回数を受け取る（T4 の条件に使う）
+    /// </summary>
+    /// <param name="receiveCount">そのラウンドで何回目の受け取りか（最初が1）</param>
+    public override void SetReceiveCount(int receiveCount)
+    {
+        _receiveCount = receiveCount;
+    }
+
+    /// <summary>
     /// 配線と問題を生成する
     /// </summary>
     /// <param name="stage">難易度の段階（1〜4）</param>
     public override void CreatePuzzle(int stage)
     {
-        // シリアル番号をランダム生成（10～99）
-        _serialNumber = Random.Range(10, 100);
-
         // ランプの点灯・消灯をランダムに決定
         _isLampOn = Random.Range(0, 2) == 1;
 
-        // 4色を用意
-        WireColor[] colors =
-        {
-            WireColor.Red,
-            WireColor.Blue,
-            WireColor.Yellow,
-            WireColor.Green
-        };
-
-        // シャッフル
-        for (int i = colors.Length - 1; i > 0; i--)
-        {
-            int j = Random.Range(0, i + 1);
-
-            (colors[i], colors[j]) = (colors[j], colors[i]);
-        }
-
-        // 前回と同じ配置になった場合は2色を交換する
-        if (_currentColors != null &&
-            IsSameArrangement(colors, _currentColors))
-        {
-            (colors[0], colors[1]) = (colors[1], colors[0]);
-        }
-
-        // 現在の配線色として保存
-        _currentColors = colors;
+        // 現在の配線色として保存（色は固定。入れ替えない）
+        _currentColors = (WireColor[])FixedColors.Clone();
 
         // 記号は T7 のときだけ出すので、いったん全部消しておく
         for (int i = 0; i < WireCount; i++)
@@ -164,7 +151,7 @@ public class Wiringgimmick : Gimmick
             case WirePuzzleType.ColorWord:
                 CreateT2Puzzle();
                 break;
-            case WirePuzzleType.Serial:
+            case WirePuzzleType.Rally:
                 CreateT4Puzzle();
                 break;
             case WirePuzzleType.Lamp:
@@ -315,7 +302,7 @@ public class Wiringgimmick : Gimmick
     }
 
     /// <summary>
-    /// T4 シリアル番号条件問題を生成
+    /// T4 ラリー条件問題を生成。条件に使うのは、そのラウンドのラリー回数（画面の「ラリー N回目」）
     /// </summary>
     private void CreateT4Puzzle()
     {
@@ -329,24 +316,20 @@ public class Wiringgimmick : Gimmick
         {
             case 0:
                 // 偶奇判定
-                result = _serialNumber % 2 == 0;
-                _questionText = "シリアルが偶数なら赤、奇数なら青";
+                result = _receiveCount % 2 == 0;
+                _questionText = "ラリーが偶数回目なら赤、奇数回目なら青";
                 break;
 
             case 1:
-                // 50以上判定
-                result = _serialNumber >= 50;
-                _questionText = "シリアルが50以上なら赤、未満なら青";
+                // 3の倍数判定
+                result = _receiveCount % 3 == 0;
+                _questionText = "ラリーが3の倍数回目なら赤、それ以外なら青";
                 break;
 
             case 2:
-                // 各桁の和判定
-                int digitSum =
-                    _serialNumber / 10 +
-                    _serialNumber % 10;
-
-                result = digitSum >= 10;
-                _questionText = "各桁の和が10以上なら赤、未満なら青";
+                // 8回目以降判定
+                result = _receiveCount >= 8;
+                _questionText = "ラリーが8回目以降なら赤、7回目までなら青";
                 break;
         }
 
@@ -519,7 +502,7 @@ public class Wiringgimmick : Gimmick
 
     /// <summary>
     /// T8 記憶問題を生成する。相手がさっき切った線と同じ位置か、同じ色の線を正解にする
-    /// （線の並びはパスごとに変わるので、位置と色で答えが変わる）
+    /// （線の色は固定なので、位置と色のどちらで聞いても答えは同じ線になる）
     /// </summary>
     private void CreateT8Puzzle()
     {
@@ -611,7 +594,7 @@ public class Wiringgimmick : Gimmick
     }
 
     /// <summary>
-    /// 配線・記号・シリアル番号・ランプ・問題文を画面に出す（置いていないものは飛ばす）
+    /// 配線・記号・ランプ・問題文を画面に出す（置いていないものは飛ばす）
     /// </summary>
     private void ShowPuzzle()
     {
@@ -631,13 +614,7 @@ public class Wiringgimmick : Gimmick
                 _bombView.SetButtonLabel(direction, _symbols[i]);
             }
 
-            _bombView.SetSerial(_serialNumber);
             _bombView.SetLamp(_isLampOn);
-        }
-
-        if (_serialNumberText != null)
-        {
-            _serialNumberText.text = _serialNumber.ToString();
         }
 
         if (_lampText != null)
@@ -702,27 +679,6 @@ public class Wiringgimmick : Gimmick
             default:
                 return "#FFFFFF";
         }
-    }
-
-    /// <summary>
-    /// 2つの配列の配置が同じか確認する
-    /// </summary>
-    /// <param name="a">比べる配列</param>
-    /// <param name="b">比べる配列</param>
-    /// <returns>同じ並びなら true</returns>
-    private bool IsSameArrangement(
-        WireColor[] a,
-        WireColor[] b)
-    {
-        for (int i = 0; i < a.Length; i++)
-        {
-            if (a[i] != b[i])
-            {
-                return false;
-            }
-        }
-
-        return true;
     }
 
     /// <summary>

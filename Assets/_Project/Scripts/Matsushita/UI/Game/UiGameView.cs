@@ -22,12 +22,14 @@ public class UiGameView : MonoBehaviour
     private const float PenaltyRiseDistance = 70f;
     private const float FuseGrowSeconds = 0.35f;
     private const float FlightArcHeight = 160f;
-    private const float FlyingEndScale = 0.55f;
+    private const float MinFlightSeconds = 0.12f;
     private const float BannerPopSeconds = 0.25f;
     private const float ExplosionSeconds = 0.5f;
     private const float ExplosionFlashAlpha = 0.7f;
     private const int RematchIndex = 0;
     private const int TitleIndex = 1;
+    private const string DefuseWinnerCaption = "解除成功！";
+    private const string DefuseLoserCaption = "解除された…";
 
     [Header("上の表示")]
     [SerializeField, Tooltip("ラウンド（R1）")] private TMP_Text _roundText;
@@ -46,7 +48,7 @@ public class UiGameView : MonoBehaviour
     [SerializeField, Tooltip("爆弾")] private UiBombView _bomb;
     [SerializeField, Tooltip("プレイヤーの表示（P1、P2の順）")] private UiPlayerPanel[] _panels = new UiPlayerPanel[PlayerCount];
     [SerializeField, Tooltip("導火線（P1側、P2側の順）")] private UiFuse[] _fuses = new UiFuse[PlayerCount];
-    [SerializeField, Tooltip("爆弾が飛んでいる間に動かす爆弾")] private RectTransform _flyingBomb;
+    [SerializeField, Tooltip("爆弾が飛んでいる間に動かす爆弾（立ち絵が手に持っている爆弾と同じ絵・同じ大きさにする）")] private RectTransform _flyingBomb;
     [SerializeField, Tooltip("「−2秒」の表示（P1、P2の順に別の場所）")] private TMP_Text[] _penaltyTexts = new TMP_Text[PlayerCount];
 
     [Header("演出")]
@@ -55,8 +57,10 @@ public class UiGameView : MonoBehaviour
     [SerializeField, Tooltip("バナーのギミック名（配線切断式）")] private TMP_Text _bannerGimmick;
     [SerializeField, Tooltip("バナーの一行説明")] private TMP_Text _bannerDescription;
     [SerializeField, Tooltip("解除中に画面を暗くする幕")] private GameObject _dimmer;
-    [SerializeField, Tooltip("爆発のときの白い閃光")] private Image _explosionFlash;
+    [SerializeField, Tooltip("爆発のときの白い閃光（解除成功では出さない）")] private Image _explosionFlash;
     [SerializeField, Tooltip("爆発の文字（ドカーン！）")] private RectTransform _explosionText;
+    [SerializeField, Tooltip("解除成功の文字（解除成功！）。爆発の文字と同じ位置に出す")] private RectTransform _defuseSuccessText;
+    [SerializeField, Tooltip("爆発の絵のエフェクト。入っていれば「ドカーン！」の文字の代わりにこちらを出す")] private UiExplosionBurst _explosionBurst;
 
     [Header("リザルト")]
     [SerializeField, Tooltip("リザルト全体")] private GameObject _resultRoot;
@@ -64,6 +68,10 @@ public class UiGameView : MonoBehaviour
     [SerializeField, Tooltip("勝ち星の数の表示")] private TMP_Text _resultScore;
     [SerializeField, Tooltip("リザルトのボタン（再戦、タイトルへの順）")] private Button[] _resultButtons;
     [SerializeField, Tooltip("リザルトで選んでいるボタンに出す枠（ボタンと同じ順）")] private GameObject[] _resultFocusFrames;
+
+    [Header("クイックテキスト")]
+    [SerializeField, Tooltip("方向キーごとの文。空なら初期の文を使う")] private UiQuickTextSet _quickTextSet;
+    [SerializeField, Min(0.1f), Tooltip("文を吹き出しに出しておく時間（秒）")] private float _quickTextSeconds = 1.5f;
 
     private readonly Vector2[] _penaltyStartPositions = new Vector2[PlayerCount];
     private readonly Coroutine[] _penaltyRoutines = new Coroutine[PlayerCount];
@@ -106,6 +114,12 @@ public class UiGameView : MonoBehaviour
     private void Awake()
     {
         EnsureEventSystem();
+
+        // クイックテキストの入力（待機中の方向キーを押し続ける→離して送る）。Game シーンを書き換えずに使えるよう、ここで付ける
+        if (GetComponent<QuickTextInput>() == null)
+        {
+            gameObject.AddComponent<QuickTextInput>();
+        }
 
         for (int i = 0; i < PlayerCount; i++)
         {
@@ -225,7 +239,8 @@ public class UiGameView : MonoBehaviour
     }
 
     /// <summary>
-    /// 爆弾を持っている側を切り替える。持っている側の吹き出しは「あと10秒！」、導火線はその側に伸びる
+    /// 爆弾を持っている側を切り替える。持っている側の吹き出しは「あと10秒！」、導火線はその側に伸びて、手に爆弾が出る。
+    /// 爆弾が飛んでいる間は、手の爆弾の出し入れは飛ぶ演出が行う
     /// </summary>
     /// <param name="holderIndex">持っている側（0：P1、1：P2、-1：どちらも持っていない）</param>
     public void SetHolder(int holderIndex)
@@ -236,6 +251,11 @@ public class UiGameView : MonoBehaviour
         for (int i = 0; i < _panels.Length; i++)
         {
             _panels[i].SetHolding(i == holderIndex);
+
+            if (!_isFlying)
+            {
+                _panels[i].SetHeldBomb(i == holderIndex);
+            }
         }
 
         _bomb.SetShaking(false);
@@ -250,6 +270,65 @@ public class UiGameView : MonoBehaviour
     public void SetThinking(int playerIndex, bool isThinking)
     {
         _panels[playerIndex].SetThinking(isThinking);
+    }
+
+    /// <summary>
+    /// クイックテキストを使える状態か。爆弾を持っていない側で、相手が解除中でなく、バナー・爆発・リザルトも出ていないときに使える（爆弾が飛んでいる間は両方使える）
+    /// </summary>
+    /// <param name="playerIndex">0：P1、1：P2</param>
+    /// <returns>使えるなら true</returns>
+    public bool CanUseQuickText(int playerIndex)
+    {
+        return _panels[playerIndex].IsQuickTextAvailable
+            && !_dimmer.activeSelf
+            && !_bannerRoot.activeSelf
+            && !_resultRoot.activeSelf
+            && !_explosionText.gameObject.activeSelf;
+    }
+
+    /// <summary>
+    /// 待機中の側の吹き出しを、方向キーに割り当てた文にする。決めた時間（1.5秒）がたつと「待機中」に戻る。使えないときは何もしない
+    /// </summary>
+    /// <param name="playerIndex">0：P1、1：P2</param>
+    /// <param name="direction">離したキーの方向（キー入力として届いた InputDirection）</param>
+    /// <returns>出せたら true</returns>
+    public bool ShowQuickText(int playerIndex, InputDirection direction)
+    {
+        return CanUseQuickText(playerIndex) && _panels[playerIndex].ShowQuickText(GetQuickText(UiQuickTextSet.SlotOf(direction)), _quickTextSeconds);
+    }
+
+    /// <summary>
+    /// 待機中の側に、ランダムな文を出す（CPUが使う）
+    /// </summary>
+    /// <param name="playerIndex">0：P1、1：P2</param>
+    /// <returns>出せたら true</returns>
+    public bool ShowRandomQuickText(int playerIndex)
+    {
+        return ShowQuickText(playerIndex, (InputDirection)UnityEngine.Random.Range(0, UiQuickTextSet.SlotCount));
+    }
+
+    /// <summary>
+    /// クイックテキストの円形の候補を出す／閉じる。出すときは、選んでいる方向の扇を光らせる
+    /// </summary>
+    /// <param name="playerIndex">0：P1、1：P2</param>
+    /// <param name="isOpen">出すなら true</param>
+    /// <param name="selected">選んでいる方向（キー入力として届いた InputDirection）</param>
+    public void SetQuickTextWheel(int playerIndex, bool isOpen, InputDirection selected)
+    {
+        if (!isOpen)
+        {
+            _panels[playerIndex].CloseQuickTextWheel();
+            return;
+        }
+
+        string[] texts = new string[UiQuickTextSet.SlotCount];
+
+        for (int slot = 0; slot < texts.Length; slot++)
+        {
+            texts[slot] = GetQuickText(slot);
+        }
+
+        _panels[playerIndex].OpenQuickTextWheel(texts, selected);
     }
 
     /// <summary>
@@ -313,47 +392,97 @@ public class UiGameView : MonoBehaviour
     }
 
     /// <summary>
-    /// 爆弾が相手のキャラへ飛ぶ演出を再生する。飛んでいる間は、導火線が消えて時間も止まる
+    /// 立ち絵が手に持っている爆弾が、投げる側の手から相手の手へ飛ぶ演出を再生する。飛んでいる間は、導火線が消えて時間も止まる。
+    /// 中央の爆弾は動かず、飛び始めで見えなくなり、届いたら戻る。
+    /// ボタンの押し込みの見た目が残っているときは、それが終わるまで待ってから飛ばす
     /// </summary>
+    /// <remarks>
+    /// 投げる側は「受ける側の反対」。押し込みを待った分は飛ぶ時間から引くので、届く時刻は duration のまま変わらない（待ちが長いときだけ、飛ぶ時間の下限の分だけ遅れる）
+    /// </remarks>
     /// <param name="toPlayerIndex">受け取る側（0：P1、1：P2）</param>
-    /// <param name="duration">飛んでいる時間（秒）</param>
+    /// <param name="duration">待ち時間を含めて、届くまでにかける時間（秒）</param>
     /// <param name="onArrived">届いたときに呼ぶ処理（ここで SetHolder を呼ぶと、受け取った側に導火線が伸びる）</param>
-    public void ThrowBomb(int toPlayerIndex, float duration, Action onArrived)
+    /// <param name="onTakeOff">押し込みの見た目が終わって、爆弾が飛び始めるときに呼ぶ処理（爆弾の中の表示を片付けるのに使う）</param>
+    public void ThrowBomb(int toPlayerIndex, float duration, Action onArrived, Action onTakeOff = null)
     {
         _isFlying = true;
         SetHolder(-1);
-        StartCoroutine(PlayFlight(toPlayerIndex, duration, onArrived));
+        StartCoroutine(PlayFlight(toPlayerIndex, duration, onArrived, onTakeOff));
     }
 
     /// <summary>
-    /// 爆発の演出を出す。負けた側のキャラはアフロ頭になる
+    /// 爆発の演出を出す。負けた側のキャラはアフロ頭になり、勝った側（もう一方）は勝ち顔になる
     /// </summary>
     /// <param name="loserIndex">負けた側（0：P1、1：P2）</param>
     public void ShowExplosion(int loserIndex)
     {
         _explosionFlash.gameObject.SetActive(true);
-        _explosionText.gameObject.SetActive(true);
         SetHolder(-1);
         _panels[loserIndex].SetAfro(true);
+        _panels[1 - loserIndex].SetWin(true);
+
+        // 爆発の絵があれば「ドカーン！」の文字の代わりに出す（文字は隠したまま、閃光を薄れさせる動きだけ同じものを使う）
+        bool hasBurst = _explosionBurst != null;
+        _explosionText.gameObject.SetActive(!hasBurst);
+
+        if (hasBurst)
+        {
+            _explosionBurst.Play();
+        }
 
         if (Application.isPlaying)
         {
-            StartCoroutine(PlayExplosion());
+            StartCoroutine(PlayExplosion(_explosionText, true));
         }
     }
 
     /// <summary>
-    /// 爆発の演出を片付けて、キャラを元に戻す
+    /// 解除成功の演出を出す。「解除成功！」を出し（閃光は出さない）、勝った側の吹き出しを「解除成功！」、負けた側を「解除された…」にして、負けた側をアフロ頭に、勝った側を勝ち顔にする
+    /// </summary>
+    /// <param name="winnerIndex">解除に成功して勝った側（0：P1、1：P2）</param>
+    public void ShowDefuseSuccess(int winnerIndex)
+    {
+        if (winnerIndex < 0 || winnerIndex >= PlayerCount)
+        {
+            Debug.LogWarning($"解除成功の勝者が 0 か 1 ではありません：{winnerIndex}", this);
+            return;
+        }
+
+        int loserIndex = 1 - winnerIndex;
+        _defuseSuccessText.gameObject.SetActive(true);
+        SetHolder(-1);
+        _panels[winnerIndex].SetCaption(DefuseWinnerCaption);
+        _panels[loserIndex].SetCaption(DefuseLoserCaption);
+        _panels[loserIndex].SetAfro(true);
+        _panels[winnerIndex].SetWin(true);
+
+        if (Application.isPlaying)
+        {
+            StartCoroutine(PlayExplosion(_defuseSuccessText, false));
+        }
+    }
+
+    /// <summary>
+    /// 爆発・解除成功の演出を片付けて、キャラと吹き出しを元に戻す
     /// </summary>
     public void ClearExplosion()
     {
         _explosionFlash.gameObject.SetActive(false);
         _explosionText.gameObject.SetActive(false);
         _explosionText.localScale = Vector3.one;
+        _defuseSuccessText.gameObject.SetActive(false);
+        _defuseSuccessText.localScale = Vector3.one;
+
+        if (_explosionBurst != null)
+        {
+            _explosionBurst.Clear();
+        }
 
         foreach (UiPlayerPanel panel in _panels)
         {
             panel.SetAfro(false);
+            panel.SetWin(false);
+            panel.SetCaption(null);
         }
     }
 
@@ -378,7 +507,14 @@ public class UiGameView : MonoBehaviour
     /// <param name="delta">左なら -1、右なら 1</param>
     public void MoveResultFocus(int delta)
     {
-        _resultFocusIndex = Mathf.Clamp(_resultFocusIndex + delta, 0, _resultButtons.Length - 1);
+        int next = Mathf.Clamp(_resultFocusIndex + delta, 0, _resultButtons.Length - 1);
+
+        if (next != _resultFocusIndex)
+        {
+            SoundPlayer.PlaySe(SoundId.Cursor);
+        }
+
+        _resultFocusIndex = next;
         RefreshResultFocus();
     }
 
@@ -387,6 +523,8 @@ public class UiGameView : MonoBehaviour
     /// </summary>
     public void DecideResult()
     {
+        SoundPlayer.PlaySe(SoundId.Decide);
+
         if (_resultFocusIndex == RematchIndex)
         {
             RematchRequested?.Invoke();
@@ -414,6 +552,7 @@ public class UiGameView : MonoBehaviour
         _isFlying = false;
         _flyingBomb.gameObject.SetActive(false);
         _bomb.gameObject.SetActive(true);
+        _bomb.ResetPress();
         _dimmer.SetActive(false);
         HideBanner();
         HideResult();
@@ -423,8 +562,21 @@ public class UiGameView : MonoBehaviour
         {
             _panels[i].SetDefuseCaption(false);
             _panels[i].SetThinking(false);
+            _panels[i].SetHeldBomb(false);
+            _panels[i].ClearQuickText();
+            _panels[i].CloseQuickTextWheel();
             StopPenalty(i);
         }
+    }
+
+    /// <summary>
+    /// 画面の位置（上・下・左・右）に割り当てた文を返す（文のセットがなければ初期の文）
+    /// </summary>
+    /// <param name="slot">0：上、1：下、2：左、3：右</param>
+    /// <returns>文</returns>
+    private string GetQuickText(int slot)
+    {
+        return _quickTextSet != null ? _quickTextSet.GetSlotText(slot) : UiQuickTextSet.GetDefaultSlotText(slot);
     }
 
     /// <summary>
@@ -565,20 +717,34 @@ public class UiGameView : MonoBehaviour
     }
 
     /// <summary>
-    /// 爆弾を中央から相手のキャラへ、山なりに小さくしながら飛ばす。飛んでいる間、中央の爆弾は隠す
+    /// 押し込みの見た目が終わるのを待ってから、投げる側の手の爆弾を、受ける側の手まで山なりに飛ばす。
+    /// 飛び始めで中央の爆弾を隠し（動かさない）、届いたら戻して、受けた側の手に爆弾を出す
     /// </summary>
     /// <param name="toPlayerIndex">受け取る側</param>
-    /// <param name="duration">飛んでいる時間（秒）</param>
+    /// <param name="duration">待ち時間を含めて、届くまでにかける時間（秒）</param>
     /// <param name="onArrived">届いたときに呼ぶ処理</param>
+    /// <param name="onTakeOff">飛び始めるときに呼ぶ処理</param>
     /// <returns>コルーチン</returns>
-    private IEnumerator PlayFlight(int toPlayerIndex, float duration, Action onArrived)
+    private IEnumerator PlayFlight(int toPlayerIndex, float duration, Action onArrived, Action onTakeOff)
     {
-        RectTransform bombRect = (RectTransform)_bomb.transform;
-        Vector3 start = GetCenter(bombRect);
-        Vector3 end = GetCenter((RectTransform)_panels[toPlayerIndex].transform);
-        float startScale = bombRect.rect.width / _flyingBomb.rect.width;
+        int fromPlayerIndex = 1 - toPlayerIndex;
+        float waited = 0f;
 
+        while (_bomb.PressRemainingSeconds > 0f)
+        {
+            waited += Time.unscaledDeltaTime;
+            yield return null;
+        }
+
+        onTakeOff?.Invoke();
+        duration = Mathf.Max(MinFlightSeconds, duration - waited);
+
+        Vector3 start = GetCenter(_panels[fromPlayerIndex].HeldBombRect);
+        Vector3 end = GetCenter(_panels[toPlayerIndex].HeldBombRect);
+
+        _panels[fromPlayerIndex].SetHeldBomb(false);
         _bomb.gameObject.SetActive(false);
+        _flyingBomb.position = start;
         _flyingBomb.gameObject.SetActive(true);
 
         for (float elapsed = 0f; elapsed < duration; elapsed += Time.unscaledDeltaTime)
@@ -588,40 +754,50 @@ public class UiGameView : MonoBehaviour
             Vector3 position = Vector3.Lerp(start, end, eased);
             position.y += Mathf.Sin(Mathf.PI * eased) * FlightArcHeight;
             _flyingBomb.position = position;
-            _flyingBomb.localScale = Vector3.one * Mathf.Lerp(startScale, FlyingEndScale, eased);
             _flyingBomb.localRotation = Quaternion.Euler(0f, 0f, -360f * eased * (toPlayerIndex == 0 ? -1f : 1f));
             yield return null;
         }
 
         _flyingBomb.gameObject.SetActive(false);
-        _flyingBomb.localScale = Vector3.one;
         _flyingBomb.localRotation = Quaternion.identity;
         _bomb.gameObject.SetActive(true);
         _isFlying = false;
+        _panels[toPlayerIndex].SetHeldBomb(true);
         onArrived?.Invoke();
     }
 
     /// <summary>
-    /// 爆発の文字を勢いよく出して、閃光を薄れさせる
+    /// 文字を勢いよく出す。閃光ありなら、閃光も薄れさせる（爆発と解除成功で同じ動きを使う）
     /// </summary>
+    /// <param name="word">拡大して出す文字</param>
+    /// <param name="hasFlash">閃光を出すなら true（爆発だけ。解除成功では出さない）</param>
     /// <returns>コルーチン</returns>
-    private IEnumerator PlayExplosion()
+    private IEnumerator PlayExplosion(RectTransform word, bool hasFlash)
     {
         Color flash = _explosionFlash.color;
 
         for (float elapsed = 0f; elapsed < ExplosionSeconds; elapsed += Time.unscaledDeltaTime)
         {
             float rate = elapsed / ExplosionSeconds;
-            flash.a = ExplosionFlashAlpha * (1f - rate);
-            _explosionFlash.color = flash;
+
+            if (hasFlash)
+            {
+                flash.a = ExplosionFlashAlpha * (1f - rate);
+                _explosionFlash.color = flash;
+            }
+
             float pop = rate < 0.4f ? Mathf.Lerp(0.3f, 1.15f, rate / 0.4f) : Mathf.Lerp(1.15f, 1f, (rate - 0.4f) / 0.6f);
-            _explosionText.localScale = Vector3.one * pop;
+            word.localScale = Vector3.one * pop;
             yield return null;
         }
 
-        flash.a = 0f;
-        _explosionFlash.color = flash;
-        _explosionText.localScale = Vector3.one;
+        if (hasFlash)
+        {
+            flash.a = 0f;
+            _explosionFlash.color = flash;
+        }
+
+        word.localScale = Vector3.one;
     }
 
     /// <summary>
